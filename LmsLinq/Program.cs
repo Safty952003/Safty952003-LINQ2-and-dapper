@@ -61,3 +61,25 @@ var q02 = db.SectionList
 Console.WriteLine("Q02 Results:");
 foreach (var row in q02)
     Console.WriteLine($"{row.InstructorName} | {row.AcademicTitle} | {row.SectionsCount} | {row.DifferentCoursesCount}");
+
+// Q03
+var q03 = db.EnrollmentList
+    .Where(enrollment => enrollment.FinalScore.HasValue)
+    .GroupBy(enrollment => new
+    {
+        TermCode = enrollment.Section.Term.TermCode,
+        DepartmentCode = enrollment.Section.Course.Department.Code
+    })
+    .Where(group => group.Count() >= 50)
+    .Select(group => new
+    {
+        group.Key.TermCode,
+        group.Key.DepartmentCode,
+        GradedCount = group.Count(),
+        AverageScore = group.Average(enrollment => enrollment.FinalScore!.Value)
+    })
+    .OrderBy(row => row.TermCode)
+    .ThenByDescending(row => row.AverageScore);
+Console.WriteLine("Q03 Results:");
+foreach (var row in q03)
+    Console.WriteLine($"{row.TermCode} | {row.DepartmentCode} | {row.GradedCount} | {row.AverageScore:F2}");
