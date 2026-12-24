@@ -22,3 +22,21 @@ var names = db.DepartmentList
     .Select(t => t.Instructor.User.FirstName)
     .Distinct();
 
+// Q01
+var q01 = db.CourseList
+    .Where(course => course.IsActive
+        && course.CreditHours >= 3
+        && course.Department.Code == "AI"
+        && course.Modules.Any(courseModule => courseModule.IsPublished))
+    .Select(course => new
+    {
+        CourseCode = course.Code,
+        CourseTitle = course.Title,
+        CreditHours = course.CreditHours,
+        PublishedModules = course.Modules.Count(courseModule => courseModule.IsPublished)
+    })
+    .OrderByDescending(row => row.CreditHours)
+    .ThenBy(row => row.CourseTitle);
+
+foreach (var row in q01)
+    Console.WriteLine($"{row.CourseCode} | {row.CourseTitle} | {row.CreditHours} | {row.PublishedModules}");
