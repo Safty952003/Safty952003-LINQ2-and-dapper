@@ -495,3 +495,29 @@ var q18 = db.EnrollmentList
 Console.WriteLine("Q18 Results:");
 foreach (var row in q18)
     Console.WriteLine($"{row.StudentNumber} | {row.CourseCode} | {row.Status} | {row.EnrolledOn:yyyy-MM-dd}");
+
+// Q19
+var q19 = db.AttemptAnswerList
+    .Where(answer => answer.SelectedChoiceId.HasValue && answer.SelectedChoice is not null)
+    .GroupBy(answer => answer.Question)
+    .Select(group => new
+    {
+        QuestionId = group.Key.Id,
+        Prompt = group.Key.Prompt.Length > 30 ? group.Key.Prompt[..30] + "..." : group.Key.Prompt,
+        AnswersCount = group.Count(),
+        CorrectCount = group.Count(answer => answer.SelectedChoice!.IsCorrect)
+    })
+    .Where(row => row.AnswersCount >= 50)
+    .Select(row => new
+    {
+        row.QuestionId,
+        row.Prompt,
+        row.AnswersCount,
+        CorrectPercent = (decimal)row.CorrectCount * 100m / row.AnswersCount
+    })
+    .OrderBy(row => row.CorrectPercent)
+    .ThenByDescending(row => row.AnswersCount)
+    .Take(10);
+Console.WriteLine("Q19 Results:");
+foreach (var row in q19)
+    Console.WriteLine($"{row.QuestionId} | {row.Prompt} | {row.AnswersCount} | {row.CorrectPercent:F1}%");
