@@ -453,3 +453,27 @@ var q16 = currentTerms.Zip(
 Console.WriteLine("Q16 Results:");
 foreach (var row in q16)
     Console.WriteLine($"{row.CourseCode} | {row.Term} | {row.AverageScore:F2} | {row.Change:+0.00;-0.00;0.00}");
+
+// Q17
+var walletPayerStudentIds = db.PaymentList
+    .Where(payment => payment.PaymentMethod.Name.Contains("Wallet", StringComparison.OrdinalIgnoreCase)
+        || payment.PaymentMethod.Code.Contains("WALLET", StringComparison.OrdinalIgnoreCase))
+    .Select(payment => payment.Invoice.StudentId)
+    .ToHashSet();
+
+var q17 = db.InvoiceList
+    .Where(invoice => walletPayerStudentIds.Contains(invoice.StudentId)
+        && invoice.TotalAmount > invoice.PaidAmount)
+    .GroupBy(invoice => invoice.Student)
+    .Select(group => new
+    {
+        StudentNumber = group.Key.StudentNumber,
+        StudentName = $"{group.Key.User.FirstName} {group.Key.User.LastName}",
+        OpenInvoices = group.Count(),
+        RemainingAmount = group.Sum(invoice => invoice.TotalAmount - invoice.PaidAmount)
+    })
+    .OrderByDescending(row => row.RemainingAmount)
+    .ThenBy(row => row.StudentNumber);
+Console.WriteLine("Q17 Results:");
+foreach (var row in q17)
+    Console.WriteLine($"{row.StudentNumber} | {row.StudentName} | {row.OpenInvoices} | {row.RemainingAmount:N0}");
