@@ -265,3 +265,37 @@ var q09 = springCsEnrollments
 Console.WriteLine("Q09 Results:");
 foreach (var row in q09)
     Console.WriteLine($"{row.StudentNumber} | {row.EnrolledCourseCode} | {row.PrerequisiteCode} | {row.MinimumGrade}");
+
+// Q10
+var sectionsById = db.SectionList
+    .Where(section => section.Term.TermCode == "2026-SPRING")
+    .ToDictionary(section => section.Id);
+
+var capacityCountsBySection = db.EnrollmentList
+    .Where(enrollment => sectionsById.ContainsKey(enrollment.SectionId)
+        && enrollment.EnrollmentStatus.CountsTowardCapacity)
+    .GroupBy(enrollment => enrollment.SectionId)
+    .ToDictionary(group => group.Key, group => group.Count());
+
+var q10 = sectionsById.Values
+    .Select(section => new
+    {
+        SectionCode = section.SectionCode,
+        CourseCode = section.Course.Code,
+        Capacity = (int)section.Capacity,
+        Enrolled = capacityCountsBySection.GetValueOrDefault(section.Id, 0)
+    })
+    .Where(row => row.Enrolled > row.Capacity)
+    .Select(row => new
+    {
+        row.SectionCode,
+        row.CourseCode,
+        row.Capacity,
+        row.Enrolled,
+        OverBy = row.Enrolled - row.Capacity
+    })
+    .OrderByDescending(row => row.OverBy)
+    .ThenBy(row => row.SectionCode);
+Console.WriteLine("Q10 Results:");
+foreach (var row in q10)
+    Console.WriteLine($"{row.SectionCode} | {row.CourseCode} | {row.Capacity} | {row.Enrolled} | {row.OverBy}");
