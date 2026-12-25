@@ -477,3 +477,21 @@ var q17 = db.InvoiceList
 Console.WriteLine("Q17 Results:");
 foreach (var row in q17)
     Console.WriteLine($"{row.StudentNumber} | {row.StudentName} | {row.OpenInvoices} | {row.RemainingAmount:N0}");
+
+// Q18
+var q18 = db.EnrollmentList
+    .OrderByDescending(enrollment => enrollment.EnrolledAtUtc)
+    .DistinctBy(enrollment => enrollment.StudentId)
+    .Where(enrollment => enrollment.EnrollmentStatus.Name.Equals("Dropped", StringComparison.OrdinalIgnoreCase)
+        || enrollment.EnrollmentStatus.Name.Equals("Withdrawn", StringComparison.OrdinalIgnoreCase))
+    .Select(enrollment => new
+    {
+        StudentNumber = enrollment.Student.StudentNumber,
+        CourseCode = enrollment.Section.Course.Code,
+        Status = enrollment.EnrollmentStatus.Name,
+        EnrolledOn = enrollment.EnrolledAtUtc
+    })
+    .OrderBy(row => row.StudentNumber);
+Console.WriteLine("Q18 Results:");
+foreach (var row in q18)
+    Console.WriteLine($"{row.StudentNumber} | {row.CourseCode} | {row.Status} | {row.EnrolledOn:yyyy-MM-dd}");
