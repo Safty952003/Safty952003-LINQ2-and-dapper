@@ -299,3 +299,26 @@ var q10 = sectionsById.Values
 Console.WriteLine("Q10 Results:");
 foreach (var row in q10)
     Console.WriteLine($"{row.SectionCode} | {row.CourseCode} | {row.Capacity} | {row.Enrolled} | {row.OverBy}");
+// Q11
+var cs2025Grades = db.EnrollmentList
+    .Where(enrollment => enrollment.Section.Term.TermCode == "2025-SPRING"
+        && enrollment.Section.Course.Department.Code == "CS"
+        && !string.IsNullOrWhiteSpace(enrollment.FinalGrade))
+    .Select(enrollment => enrollment.FinalGrade!)
+    .CountBy(grade => grade)
+    .ToList();
+
+var totalGradedStudents = cs2025Grades.Sum(entry => entry.Value);
+
+var q11 = cs2025Grades
+    .Select(entry => new
+    {
+        Grade = entry.Key,
+        Students = entry.Value,
+        Percent = totalGradedStudents == 0 ? 0m : (decimal)entry.Value * 100m / totalGradedStudents
+    })
+    .OrderByDescending(row => row.Students)
+    .ThenBy(row => row.Grade);
+Console.WriteLine("Q11 Results:");
+foreach (var row in q11)
+    Console.WriteLine($"{row.Grade} | {row.Students} | {row.Percent:F1}%");
