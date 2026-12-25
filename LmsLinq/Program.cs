@@ -521,3 +521,33 @@ var q19 = db.AttemptAnswerList
 Console.WriteLine("Q19 Results:");
 foreach (var row in q19)
     Console.WriteLine($"{row.QuestionId} | {row.Prompt} | {row.AnswersCount} | {row.CorrectPercent:F1}%");
+
+// Q20
+var q20 = db.ProgramMembershipList
+    .Where(membership => membership.IsActive && !membership.IsDeleted)
+    .Select(membership => new
+    {
+        ProgramCode = membership.Program.Code,
+        Student = membership.Student,
+        FirstTermCourses = membership.Program.ProgramCourses
+            .Where(programCourse => programCourse.IsRequired && programCourse.RecommendedTerm == 1)
+            .ToList()
+    })
+    .Where(entry => entry.FirstTermCourses.Count > 0
+        && entry.FirstTermCourses.All(requiredCourse =>
+            entry.Student.Enrollments.Any(enrollment =>
+                enrollment.Section.CourseId == requiredCourse.CourseId
+                && enrollment.FinalScore.HasValue
+                && enrollment.FinalScore.Value >= requiredCourse.Course.PassingScore)))
+    .Select(entry => new
+    {
+        entry.ProgramCode,
+        StudentNumber = entry.Student.StudentNumber,
+        StudentName = $"{entry.Student.User.FirstName} {entry.Student.User.LastName}",
+        FirstTermCoursesCount = entry.FirstTermCourses.Count
+    })
+    .OrderBy(row => row.ProgramCode)
+    .ThenBy(row => row.StudentNumber);
+Console.WriteLine("Q20 Results:");
+foreach (var row in q20)
+    Console.WriteLine($"{row.ProgramCode} | {row.StudentNumber} | {row.StudentName} | {row.FirstTermCoursesCount}");
