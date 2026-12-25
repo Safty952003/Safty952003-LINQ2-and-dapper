@@ -222,3 +222,46 @@ var q08 = instructorContacts.UnionBy(studentContacts, contact => contact.Email);
 Console.WriteLine("Q08 Results:");
 foreach (var row in q08)
     Console.WriteLine($"{row.Section} | {row.Role} | {row.Email}");
+
+// Q09
+var passedLookup = db.EnrollmentList
+    .Where(enrollment => enrollment.FinalScore.HasValue)
+    .ToLookup(
+        enrollment => (StudentId: enrollment.StudentId, CourseId: enrollment.Section.CourseId),
+        enrollment => enrollment.FinalScore!.Value);
+
+var springCsEnrollments = db.EnrollmentList
+    .Where(enrollment => enrollment.Section.Term.TermCode == "2026-SPRING"
+        && enrollment.Section.Course.Department.Code == "CS");
+
+var q09 = springCsEnrollments
+    .SelectMany(
+        enrollment => db.CoursePrerequisiteList.Where(prereq => prereq.CourseId == enrollment.Section.CourseId),
+        (enrollment, prereq) => new
+        {
+            StudentNumber = enrollment.Student.StudentNumber,
+            StudentId = enrollment.StudentId,
+            EnrolledCourseCode = enrollment.Section.Course.Code,
+            PrerequisiteCourseId = prereq.PrerequisiteCourseId,
+            PrerequisiteCode = prereq.PrerequisiteCourse.Code,
+            MinimumGrade = prereq.MinimumGradePercent
+        })
+    .Where(item =>
+    {
+        var scores = passedLookup[(item.StudentId, item.PrerequisiteCourseId)];
+        return !scores.Any(score => score >= item.MinimumGrade);
+    })
+    .Select(item => new
+    {
+        item.StudentNumber,
+        item.EnrolledCourseCode,
+        item.PrerequisiteCode,
+        item.MinimumGrade
+    })
+    .Distinct()
+    .OrderBy(row => row.StudentNumber)
+    .ThenBy(row => row.EnrolledCourseCode)
+    .ThenBy(row => row.PrerequisiteCode);
+Console.WriteLine("Q09 Results:");
+foreach (var row in q09)
+    Console.WriteLine($"{row.StudentNumber} | {row.EnrolledCourseCode} | {row.PrerequisiteCode} | {row.MinimumGrade}");
