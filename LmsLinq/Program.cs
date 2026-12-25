@@ -345,3 +345,28 @@ var q12 = db.ProgramList
 Console.WriteLine("Q12 Results:");
 foreach (var row in q12)
     Console.WriteLine($"{row.ProgramCode} | {row.StudyPath}");
+
+// Q13
+var q13 = db.SectionList
+    .Where(section => section.Term.TermCode == "2026-SPRING"
+        && section.Course.Department.Code == "CS")
+    .GroupBy(section => section.Course)
+    .Where(group => group.Count() > 1)
+    .Select(group =>
+    {
+        var busiestSection = group.MaxBy(section => section.Enrollments.Count)!;
+        var quietestSection = group.MinBy(section => section.Enrollments.Count)!;
+
+        return new
+        {
+            CourseCode = group.Key.Code,
+            BusiestSection = busiestSection.SectionCode,
+            BusiestStudents = busiestSection.Enrollments.Count,
+            QuietestSection = quietestSection.SectionCode,
+            QuietestStudents = quietestSection.Enrollments.Count
+        };
+    })
+    .OrderBy(row => row.CourseCode);
+Console.WriteLine("Q13 Results:");
+foreach (var row in q13)
+    Console.WriteLine($"{row.CourseCode} | {row.BusiestSection} | {row.BusiestStudents} | {row.QuietestSection} | {row.QuietestStudents}");
