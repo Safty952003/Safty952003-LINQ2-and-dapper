@@ -83,3 +83,29 @@ var q03 = db.EnrollmentList
 Console.WriteLine("Q03 Results:");
 foreach (var row in q03)
     Console.WriteLine($"{row.TermCode} | {row.DepartmentCode} | {row.GradedCount} | {row.AverageScore:F2}");
+
+// Q04
+var q04 = db.InvoiceList
+    .Where(invoice => invoice.TotalAmount > invoice.PaidAmount)
+    .AggregateBy(
+        invoice => invoice.StudentId,
+        seed: (InvoiceCount: 0, OwedAmount: 0m),
+        (state, invoice) => (
+            InvoiceCount: state.InvoiceCount + 1,
+            OwedAmount: state.OwedAmount + (invoice.TotalAmount - invoice.PaidAmount)))
+    .Where(entry => entry.Value.OwedAmount > 15_000m)
+    .Join(
+        db.StudentList,
+        entry => entry.Key,
+        student => student.Id,
+        (entry, student) => new
+        {
+            student.StudentNumber,
+            StudentName = $"{student.User.FirstName} {student.User.LastName}",
+            Invoices = entry.Value.InvoiceCount,
+            Owed = entry.Value.OwedAmount
+        })
+    .OrderByDescending(row => row.Owed);
+Console.WriteLine("Q04 Results:");
+foreach (var row in q04)
+    Console.WriteLine($"{row.StudentNumber} | {row.StudentName} | {row.Invoices} | {row.Owed:N0}");
