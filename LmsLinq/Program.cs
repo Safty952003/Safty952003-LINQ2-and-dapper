@@ -391,3 +391,29 @@ var cs101Seating = db.EnrollmentList
 Console.WriteLine("Q14 Results:");
 foreach (var row in cs101Seating)
     Console.WriteLine($"{row.Hall} | {row.SeatsUsed} | {row.FirstStudent} | {row.LastStudent}");
+
+// Q15
+var rankedStudents = db.StudentList
+    .Where(student => student.CurrentGpa.HasValue)
+    .OrderByDescending(student => student.CurrentGpa!.Value)
+    .ThenBy(student => student.StudentNumber)
+    .Index()
+    .Select(entry => new
+    {
+        Rank = entry.Index + 1,
+        StudentNumber = entry.Item.StudentNumber,
+        StudentName = $"{entry.Item.User.FirstName} {entry.Item.User.LastName}",
+        Gpa = entry.Item.CurrentGpa!.Value
+    })
+    .ToList();
+
+var page3 = rankedStudents
+    .Skip(20)
+    .Take(10);
+Console.WriteLine("Q15 Results");
+foreach (var row in page3)
+    Console.WriteLine($"{row.Rank} | {row.StudentNumber} | {row.StudentName} | {row.Gpa:F2}");
+
+var rank100Student = rankedStudents.ElementAtOrDefault(99);
+if (rank100Student is not null)
+    Console.WriteLine($"{rank100Student.Rank} | {rank100Student.StudentNumber} | {rank100Student.StudentName} | {rank100Student.Gpa:F2}");
