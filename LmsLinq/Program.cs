@@ -129,3 +129,38 @@ var q05 = db.AcademicTermList
 Console.WriteLine("Q05 Results:");
 foreach (var row in q05)
     Console.WriteLine($"{row.TermCode} | {row.InvoicesCount} | {row.BilledAmount:N0} | {row.CollectedAmount:N0}");
+
+// Q06
+var completedCourseIdsByStudent = db.EnrollmentList
+    .Where(enrollment => enrollment.FinalScore.HasValue
+        && enrollment.FinalScore.Value >= enrollment.Section.Course.PassingScore)
+    .ToLookup(enrollment => enrollment.StudentId, enrollment => enrollment.Section.CourseId);
+
+var q06 = db.EnrollmentList
+    .Where(enrollment => enrollment.FinalScore.HasValue
+        && enrollment.FinalScore.Value < enrollment.Section.Course.PassingScore)
+    .SelectMany(
+        failedEnrollment => db.EnrollmentList.Where(passedEnrollment =>
+            passedEnrollment.StudentId == failedEnrollment.StudentId
+            && passedEnrollment.Section.CourseId == failedEnrollment.Section.CourseId
+            && passedEnrollment.FinalScore.HasValue
+            && passedEnrollment.FinalScore.Value >= passedEnrollment.Section.Course.PassingScore
+            && string.Compare(
+                passedEnrollment.Section.Term.TermCode,
+                failedEnrollment.Section.Term.TermCode,
+                StringComparison.Ordinal) > 0),
+        (failedEnrollment, passedEnrollment) => new
+        {
+            StudentNumber = failedEnrollment.Student.StudentNumber,
+            CourseCode = failedEnrollment.Section.Course.Code,
+            FailedIn = failedEnrollment.Section.Term.TermCode,
+            PassedIn = passedEnrollment.Section.Term.TermCode,
+            PassingScore = passedEnrollment.FinalScore!.Value
+        })
+    .Distinct()
+    .OrderBy(row => row.StudentNumber)
+    .ThenBy(row => row.CourseCode)
+    .ThenBy(row => row.FailedIn);
+Console.WriteLine("Q06 Results:");
+foreach (var row in q06)
+    Console.WriteLine($"{row.StudentNumber} | {row.CourseCode} | {row.FailedIn} | {row.PassedIn} | {row.PassingScore:F2}");
