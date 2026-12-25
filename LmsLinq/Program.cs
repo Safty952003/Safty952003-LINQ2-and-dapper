@@ -322,3 +322,26 @@ var q11 = cs2025Grades
 Console.WriteLine("Q11 Results:");
 foreach (var row in q11)
     Console.WriteLine($"{row.Grade} | {row.Students} | {row.Percent:F1}%");
+
+// Q12
+var q12 = db.ProgramList
+    .Where(program => program.IsActive && !program.IsDeleted)
+    .OrderBy(program => program.Code)
+    .Select(program => new
+    {
+        ProgramCode = program.Code,
+        StudyPath = program.ProgramCourses
+            .Where(programCourse => programCourse.IsRequired)
+            .OrderBy(programCourse => programCourse.RecommendedTerm ?? byte.MaxValue)
+            .ThenBy(programCourse => programCourse.Course.Code)
+            .Take(5)
+            .Select(programCourse => programCourse.Course.Code)
+            .Aggregate(
+                seed: "",
+                func: (currentPath, courseCode) => string.IsNullOrEmpty(currentPath)
+                    ? courseCode
+                    : $"{currentPath} -> {courseCode}")
+    });
+Console.WriteLine("Q12 Results:");
+foreach (var row in q12)
+    Console.WriteLine($"{row.ProgramCode} | {row.StudyPath}");
