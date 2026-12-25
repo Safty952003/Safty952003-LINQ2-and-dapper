@@ -195,3 +195,30 @@ var q07 = requiredProgramCourses
 Console.WriteLine("Q07 Results:");
 foreach (var row in q07)
     Console.WriteLine($"{row.RecommendedTerm} | {row.CourseCode} | {row.CourseTitle}");
+
+// Q08
+var busiestSection = db.SectionList
+    .Where(section => section.Term.TermCode == "2026-SPRING")
+    .MaxBy(section => section.Enrollments.Count(enrollment => enrollment.EnrollmentStatus.CountsTowardCapacity))!;
+
+var instructorContacts = busiestSection.Instructors
+    .Select(assignment => new
+    {
+        Section = busiestSection.SectionCode,
+        Role = "Instructor",
+        Email = assignment.Instructor.User.Email
+    });
+
+var studentContacts = busiestSection.Enrollments
+    .Where(enrollment => enrollment.EnrollmentStatus.CountsTowardCapacity)
+    .Select(enrollment => new
+    {
+        Section = busiestSection.SectionCode,
+        Role = "Student",
+        Email = enrollment.Student.User.Email
+    });
+
+var q08 = instructorContacts.UnionBy(studentContacts, contact => contact.Email);
+Console.WriteLine("Q08 Results:");
+foreach (var row in q08)
+    Console.WriteLine($"{row.Section} | {row.Role} | {row.Email}");
