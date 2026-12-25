@@ -417,3 +417,39 @@ foreach (var row in page3)
 var rank100Student = rankedStudents.ElementAtOrDefault(99);
 if (rank100Student is not null)
     Console.WriteLine($"{rank100Student.Rank} | {rank100Student.StudentNumber} | {rank100Student.StudentName} | {rank100Student.Gpa:F2}");
+
+// Q16
+var mostGradedCourse = db.EnrollmentList
+    .Where(enrollment => enrollment.FinalScore.HasValue)
+    .GroupBy(enrollment => enrollment.Section.Course)
+    .MaxBy(group => group.Count())!
+    .Key;
+
+var termAverages = db.EnrollmentList
+    .Where(enrollment => enrollment.Section.CourseId == mostGradedCourse.Id
+        && enrollment.FinalScore.HasValue)
+    .GroupBy(enrollment => enrollment.Section.Term)
+    .OrderBy(group => group.Key.StartDate)
+    .Select(group => new
+    {
+        TermCode = group.Key.TermCode,
+        AverageScore = group.Average(enrollment => enrollment.FinalScore!.Value)
+    })
+    .ToList();
+
+var lastFourTerms = termAverages.TakeLast(4).ToList();
+var previousTerms = lastFourTerms.SkipLast(1).ToList();
+var currentTerms = lastFourTerms.Skip(1).ToList();
+
+var q16 = currentTerms.Zip(
+    previousTerms,
+    (currentTerm, previousTerm) => new
+    {
+        CourseCode = mostGradedCourse.Code,
+        Term = currentTerm.TermCode,
+        AverageScore = currentTerm.AverageScore,
+        Change = currentTerm.AverageScore - previousTerm.AverageScore
+    });
+Console.WriteLine("Q16 Results:");
+foreach (var row in q16)
+    Console.WriteLine($"{row.CourseCode} | {row.Term} | {row.AverageScore:F2} | {row.Change:+0.00;-0.00;0.00}");
