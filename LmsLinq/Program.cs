@@ -164,3 +164,34 @@ var q06 = db.EnrollmentList
 Console.WriteLine("Q06 Results:");
 foreach (var row in q06)
     Console.WriteLine($"{row.StudentNumber} | {row.CourseCode} | {row.FailedIn} | {row.PassedIn} | {row.PassingScore:F2}");
+
+// Q07
+var targetStudent = db.StudentList.First(student => student.StudentNumber == "S202000001");
+
+var activeProgramId = db.ProgramMembershipList
+    .Where(membership => membership.StudentId == targetStudent.Id && membership.IsActive && !membership.IsDeleted)
+    .Select(membership => membership.ProgramId)
+    .First();
+
+var requiredProgramCourses = db.ProgramCourseList
+    .Where(programCourse => programCourse.ProgramId == activeProgramId && programCourse.IsRequired);
+
+var passedCourseIds = db.EnrollmentList
+    .Where(enrollment => enrollment.StudentId == targetStudent.Id
+        && enrollment.FinalScore.HasValue
+        && enrollment.FinalScore.Value >= enrollment.Section.Course.PassingScore)
+    .Select(enrollment => enrollment.Section.CourseId);
+
+var q07 = requiredProgramCourses
+    .ExceptBy(passedCourseIds, programCourse => programCourse.CourseId)
+    .OrderBy(programCourse => programCourse.RecommendedTerm ?? byte.MaxValue)
+    .ThenBy(programCourse => programCourse.Course.Code)
+    .Select(programCourse => new
+    {
+        RecommendedTerm = programCourse.RecommendedTerm,
+        CourseCode = programCourse.Course.Code,
+        CourseTitle = programCourse.Course.Title
+    });
+Console.WriteLine("Q07 Results:");
+foreach (var row in q07)
+    Console.WriteLine($"{row.RecommendedTerm} | {row.CourseCode} | {row.CourseTitle}");
