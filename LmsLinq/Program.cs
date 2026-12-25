@@ -109,3 +109,23 @@ var q04 = db.InvoiceList
 Console.WriteLine("Q04 Results:");
 foreach (var row in q04)
     Console.WriteLine($"{row.StudentNumber} | {row.StudentName} | {row.Invoices} | {row.Owed:N0}");
+
+// Q05
+var q05 = db.AcademicTermList
+    .LeftJoin(
+        db.InvoiceList,
+        term => term.Id,
+        invoice => invoice.TermId,
+        (term, invoice) => new { Term = term, Invoice = invoice })
+    .GroupBy(item => item.Term)
+    .Select(group => new
+    {
+        group.Key.TermCode,
+        InvoicesCount = group.Count(item => item.Invoice is not null),
+        BilledAmount = group.Sum(item => item.Invoice?.TotalAmount ?? 0m),
+        CollectedAmount = group.Sum(item => item.Invoice?.PaidAmount ?? 0m)
+    })
+    .OrderBy(row => row.TermCode);
+Console.WriteLine("Q05 Results:");
+foreach (var row in q05)
+    Console.WriteLine($"{row.TermCode} | {row.InvoicesCount} | {row.BilledAmount:N0} | {row.CollectedAmount:N0}");
