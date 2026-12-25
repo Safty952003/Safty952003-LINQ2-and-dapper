@@ -370,3 +370,24 @@ var q13 = db.SectionList
 Console.WriteLine("Q13 Results:");
 foreach (var row in q13)
     Console.WriteLine($"{row.CourseCode} | {row.BusiestSection} | {row.BusiestStudents} | {row.QuietestSection} | {row.QuietestStudents}");
+
+// Q14
+var cs101Seating = db.EnrollmentList
+    .Where(enrollment => enrollment.Section.Term.TermCode == "2026-SPRING"
+        && enrollment.Section.Course.Code == "CS101"
+        && enrollment.EnrollmentStatus.Code == "ENROLLED")
+    .OrderBy(enrollment => enrollment.Student.User.LastName)
+    .ThenBy(enrollment => enrollment.Student.User.FirstName)
+    .ThenBy(enrollment => enrollment.Student.StudentNumber)
+    .Select(enrollment => enrollment.Student.StudentNumber)
+    .Chunk(40)
+    .Select((hallStudents, hallIndex) => new
+    {
+        Hall = $"Hall {hallIndex + 1}",
+        SeatsUsed = hallStudents.Length,
+        FirstStudent = hallStudents.First(),
+        LastStudent = hallStudents.Last()
+    });
+Console.WriteLine("Q14 Results:");
+foreach (var row in cs101Seating)
+    Console.WriteLine($"{row.Hall} | {row.SeatsUsed} | {row.FirstStudent} | {row.LastStudent}");
