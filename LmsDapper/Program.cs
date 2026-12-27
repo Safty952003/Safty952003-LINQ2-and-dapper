@@ -347,6 +347,77 @@ foreach (var section in d06Sections)
     Console.WriteLine($"{section.SectionCode} | {section.Course.Title}");
 }
 
+
+// D07
+// If splitOn is removed, Dapper defaults to splitting at "Id". Because neither
+// the StudentProfile slice (starts at StudentNumber) nor the User slice (starts
+// at FirstName) begins with an Id column, Dapper cannot find the split points,
+// leaving Student/User objects null or unmapped (or failing materialization).
+// Prefer the term covering @AsOfDate; if none exists in LmsTrainingLab, fall back to the newest active term (e.g., SUM-2027).
+
+const string d07Sql = """
+    WITH MatchedTerm AS (
+        SELECT TOP (1) Id
+        FROM  delivery.AcademicTerms
+        WHERE Status = @TermStatus
+          AND @AsOfDate BETWEEN StartDate AND EndDate
+        ORDER BY StartDate DESC, Id DESC
+    ),
+    CurrentTerm AS (
+        SELECT Id FROM MatchedTerm
+        UNION ALL
+        SELECT TOP (1) Id
+        FROM delivery.AcademicTerms
+        WHERE NOT EXISTS (SELECT 1 FROM MatchedTerm)
+          AND Status = @TermStatus
+        ORDER BY Id DESC
+    )
+    
+    SELECT TOP (10)
+        i.Id,
+        i.InvoiceNumber,
+        i.TotalAmount,
+        i.PaidAmount,
+        i.Status,
+        sp.StudentNumber,
+        u.FirstName,
+        u.LastName,
+        u.Email
+    FROM finance.Invoices AS i
+    INNER JOIN [identity].StudentProfiles AS sp
+        ON sp.Id = i.StudentId
+    INNER JOIN [identity].Users AS u
+        ON u.Id = sp.UserId
+    WHERE i.TermId = (SELECT Id FROM CurrentTerm)
+      AND i.TotalAmount > i.PaidAmount
+      AND i.Status <> @PaidStatus
+    ORDER BY (i.TotalAmount - i.PaidAmount) DESC;
+    """;
+
+
+var d07Params = new DynamicParameters();
+d07Params.Add("TermStatus", (byte)1);
+d07Params.Add("PaidStatus", (byte)2);
+d07Params.Add("AsOfDate", DateTime.UtcNow.Date);
+var topInvoices = await connection.QueryAsync<InvoiceRow, StudentProfileRow, UserRow, InvoiceRow>(
+    d07Sql,
+    (invoice, student, user) =>
+    {
+        student.User = user;
+        invoice.Student = student;
+        return invoice;
+    },
+    d07Params,
+    splitOn: "StudentNumber,FirstName");
+
+Console.WriteLine("Invoice Number | Student Number | Student Name | Email | Remaining (EGP)");
+foreach (var inv in topInvoices)
+{
+    decimal remaining = inv.TotalAmount - inv.PaidAmount;
+    Console.WriteLine($"{inv.InvoiceNumber} | {inv.Student.StudentNumber} | {inv.Student.User.FirstName} {inv.Student.User.LastName} | {inv.Student.User.Email} | {remaining:N2}");
+}
+
+
 record LoginUser(long Id, string FirstName, byte Status);
  record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
 record CourseSummary(string Code, string Title, decimal CreditHours);
@@ -387,4 +458,27 @@ class SectionWithCourse
     public byte DeliveryMode { get; set; }
     public byte Status { get; set; }
     public Course Course { get; set; } = null!;
+}
+
+class InvoiceRow
+{
+    public long Id { get; set; }
+    public string InvoiceNumber { get; set; } = "";
+    public decimal TotalAmount { get; set; }
+    public decimal PaidAmount { get; set; }
+    public byte Status { get; set; }
+    public StudentProfileRow Student { get; set; } = null!;
+}
+
+class StudentProfileRow
+{
+    public string StudentNumber { get; set; } = "";
+    public UserRow User { get; set; } = null!;
+}
+
+class UserRow
+{
+    public string FirstName { get; set; } = "";
+    public string LastName { get; set; } = "";
+    public string Email { get; set; } = "";
 }
