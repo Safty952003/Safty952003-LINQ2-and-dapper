@@ -58,7 +58,7 @@ using Microsoft.Extensions.Configuration;
 
 
  string Sql2 = """
-    SELECT TOP (2)
+    SELECT 
         Id,
         FirstName,
         Status
@@ -79,7 +79,7 @@ foreach (string email in testEmails)
     {
         user = await connection.QuerySingleOrDefaultAsync<LoginUser>(Sql2, loginParams);
     }
-    catch (Exception ex)
+    catch (InvalidOperationException)
     {
         Console.WriteLine("wrong e-mail or password");
         continue;
@@ -90,6 +90,88 @@ foreach (string email in testEmails)
     else
         Console.WriteLine($"welcome {user.FirstName}");
 }
+
+
+// D03
+const string checkSql = """
+    SELECT TOP (1) Id
+    FROM academic.Courses
+    WHERE Code = @Code;
+    """;
+
+const string deptIdSql = """
+    SELECT TOP (1) Id
+    FROM academic.Departments
+    WHERE Code = @DeptCode;
+    """;
+
+const string insertSql = """
+    INSERT INTO academic.Courses (Code, Title, CreditHours, DepartmentId)
+    OUTPUT INSERTED.Id
+    VALUES (@Code, @Title, @CreditHours, @DepartmentId);
+    """;
+
+const string updateSql = """
+    UPDATE academic.Courses
+    SET Title = @Title,
+        CreditHours = @CreditHours
+    WHERE Id = @Id
+      AND (Title <> @Title OR CreditHours <> @CreditHours);
+    """;
+
+const string verifySql = """
+    SELECT Code, Title, CreditHours
+    FROM academic.Courses
+    WHERE Id = @Id;
+    """;
+
+for (int run = 1; run <= 2; run++)
+{
+    string label = run == 1 ? "first" : "second";
+
+
+    var checkParams = new DynamicParameters();
+    checkParams.Add("Code", "CS999");
+
+    int? courseId = await connection.QueryFirstOrDefaultAsync<int?>(checkSql, checkParams);
+
+    if (courseId is null)
+    {
+        var deptParams = new DynamicParameters();
+        deptParams.Add("DeptCode", "CS");
+        int departmentId = await connection.QuerySingleAsync<int>(deptIdSql, deptParams);
+
+        var insertParams = new DynamicParameters();
+        insertParams.Add("Code", "CS999");
+        insertParams.Add("Title", "Cloud Security");
+        insertParams.Add("CreditHours", 3m);
+        insertParams.Add("DepartmentId", departmentId);
+
+        courseId = await connection.ExecuteScalarAsync<int>(insertSql, insertParams);
+        Console.WriteLine($"{label} create created CS999, Id {courseId}");
+    }
+    else
+    {
+        Console.WriteLine($"{label} create CS999 already exists (Id {courseId})");
+    }
+
+    var updateParams = new DynamicParameters();
+    updateParams.Add("Id", courseId.Value);
+    updateParams.Add("Title", "Cloud Security Engineering");
+    updateParams.Add("CreditHours", 4m);
+
+    int updated = await connection.ExecuteAsync(updateSql, updateParams);
+    Console.WriteLine(updated == 0
+        ? $"{label} update 0 rows updated: already up to date"
+        : $"{label} update {updated} row updated");
+
+    var verifyParams = new DynamicParameters();
+    verifyParams.Add("Id", courseId.Value);
+
+    var course = await connection.QuerySingleAsync<CourseSummary>(verifySql, verifyParams);
+    Console.WriteLine($"{label} verify {course.Code} | {course.Title} | {course.CreditHours:0.##} h");
+}
+
 record LoginUser(long Id, string FirstName, byte Status);
  record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
-
+record CourseSummary(string Code, string Title, decimal CreditHours);
