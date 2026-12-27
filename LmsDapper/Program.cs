@@ -519,8 +519,46 @@ for (int i = 0; i < tries.Length; i++)
         ? $"{label}: payment {paymentId} recorded, invoice {targetInvoice.InvoiceNumber} is fully paid"
         : $"{label}: payment {paymentId} recorded, remaining {remaining:N2} EGP");
 }
+// D09
+const string d09Sql = """
+    WITH StatusIds AS
+    (
+        SELECT
+            MAX(CASE WHEN Code = 'ENROLLED'  THEN Id END) AS EnrolledId,
+            MAX(CASE WHEN Code = 'COMPLETED' THEN Id END) AS CompletedId,
+            MAX(CASE WHEN Code = 'FAILED'    THEN Id END) AS FailedId
+        FROM ref.EnrollmentStatuses
+    )
+    SELECT
+        t.TermCode AS TermCode,
+        SUM(CASE WHEN e.EnrollmentStatusId = s.EnrolledId  THEN 1 ELSE 0 END) AS Enrolled,
+        SUM(CASE WHEN e.EnrollmentStatusId = s.CompletedId THEN 1 ELSE 0 END) AS Completed,
+        SUM(CASE WHEN e.EnrollmentStatusId = s.FailedId    THEN 1 ELSE 0 END) AS Failed,
+        CAST(AVG(CAST(e.FinalScore AS decimal(10, 2))) AS decimal(10, 2)) AS AverageScore
+    FROM delivery.Enrollments AS e
+    INNER JOIN delivery.Sections AS sec
+        ON sec.Id = e.SectionId
+    INNER JOIN academic.Courses AS c
+        ON c.Id = sec.CourseId
+    INNER JOIN delivery.AcademicTerms AS t
+        ON t.Id = sec.TermId
+    CROSS JOIN StatusIds AS s
+    WHERE c.Code = @CourseCode
+    GROUP BY t.Id, t.TermCode, s.EnrolledId, s.CompletedId, s.FailedId
+    HAVING COUNT(e.Id) >= @MinEnrollments
+    ORDER BY t.Id ASC;
+    """;
 
+var d09Params = new DynamicParameters();
+d09Params.Add("CourseCode", "CS101");
+d09Params.Add("MinEnrollments", 20);
 
+var termStats = await connection.QueryAsync<TermStats>(d09Sql, d09Params);
+
+foreach (var row in termStats)
+{
+    Console.WriteLine($"{row.TermCode} | {row.Enrolled} | {row.Completed} | {row.Failed} | {row.AverageScore:N2}");
+}
 
 record LoginUser(long Id, string FirstName, byte Status);
  record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
@@ -588,3 +626,4 @@ class UserRow
 }
 
 record TargetInvoice(long Id, string InvoiceNumber, decimal TotalAmount, decimal PaidAmount, byte Status);
+record TermStats(string TermCode, int Enrolled, int Completed, int Failed, decimal? AverageScore);
