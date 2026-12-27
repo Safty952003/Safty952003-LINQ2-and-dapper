@@ -282,6 +282,71 @@ string formattedRows = string.Join(" || ",
     rows.Select(r => $"{r.SectionCode} | {r.CourseCode} | {r.CourseTitle} | {r.Students}"));
 
 Console.WriteLine($"new ({rows.Count} rows) {string.Join(" || ", rows.Take(3).Select(r => $"{r.SectionCode} | {r.CourseCode} | {r.CourseTitle} | {r.Students}"))} ... took {newSw.ElapsedMilliseconds} ms");
+
+// D06
+// Dapper knows where Course columns start without splitOn because its default
+// splitOn column is "Id". Placing c.Id right after the Section columns makes
+// Dapper split the single SQL row at the second Id column automatically.
+
+const string d06TermSql = """
+    SELECT TOP (1) Id
+    FROM delivery.AcademicTerms
+    WHERE Status = @Status
+    ORDER BY Id DESC;
+    """;
+
+const string d06SectionsSql = """
+    SELECT
+        s.Id,
+        s.CourseId,
+        s.TermId,
+        s.SectionCode,
+        s.Capacity,
+        s.Location,
+        s.CreatedAtUtc,
+        s.RowVersion,
+        s.DeliveryMode,
+        s.Status,
+        c.Id,
+        c.DepartmentId,
+        c.Code,
+        c.Title,
+        c.Description,
+        c.CreditHours,
+        c.PassingScore,
+        c.IsActive,
+        c.CreatedAtUtc,
+        c.Price
+    FROM delivery.Sections AS s
+    INNER JOIN academic.Courses AS c
+        ON c.Id = s.CourseId
+    WHERE s.TermId = @TermId
+    ORDER BY s.SectionCode;
+    """;
+
+
+var d06TermParams = new DynamicParameters();
+d06TermParams.Add("Status", (byte)1);
+int d06CurrentTermId = await connection.QuerySingleAsync<int>(d06TermSql, d06TermParams);
+
+var d06Params = new DynamicParameters();
+d06Params.Add("TermId", d06CurrentTermId);
+
+var d06Sections = await connection.QueryAsync<SectionWithCourse, Course, SectionWithCourse>(
+    d06SectionsSql,
+    (section, course) =>
+    {
+        section.Course = course;
+        return section;
+    },
+    d06Params);
+
+Console.WriteLine("Section\tCourse Title");
+foreach (var section in d06Sections)
+{
+    Console.WriteLine($"{section.SectionCode} | {section.Course.Title}");
+}
+
 record LoginUser(long Id, string FirstName, byte Status);
  record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
 record CourseSummary(string Code, string Title, decimal CreditHours);
@@ -309,3 +374,17 @@ record Course(
     DateTime CreatedAtUtc,
     decimal Price);
 record SectionSummaryRow(string SectionCode, string CourseCode, string CourseTitle, int Students);
+class SectionWithCourse
+{
+    public long Id { get; set; }
+    public int CourseId { get; set; }
+    public int TermId { get; set; }
+    public string SectionCode { get; set; } = "";
+    public short Capacity { get; set; }
+    public string? Location { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public byte[]? RowVersion { get; set; }
+    public byte DeliveryMode { get; set; }
+    public byte Status { get; set; }
+    public Course Course { get; set; } = null!;
+}
