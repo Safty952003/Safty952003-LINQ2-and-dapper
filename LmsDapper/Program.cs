@@ -560,6 +560,30 @@ foreach (var row in termStats)
     Console.WriteLine($"{row.TermCode} | {row.Enrolled} | {row.Completed} | {row.Failed} | {row.AverageScore:N2}");
 }
 
+
+// D10
+string[] codesToRetire = ["CS999", "OLD101", "OLD102"];
+
+const string d10Sql = """
+    UPDATE academic.Courses
+    SET IsActive = @Inactive
+    WHERE Code IN @Codes
+      AND IsActive = @Active;
+    """;
+
+for (int run = 1; run <= 2; run++)
+{
+    string label = run == 1 ? "first" : "second";
+
+    var d10Params = new DynamicParameters();
+    d10Params.Add("Codes", codesToRetire);
+    d10Params.Add("Inactive", false);
+    d10Params.Add("Active", true);
+
+    int retired = await connection.ExecuteAsync(d10Sql, d10Params);
+    Console.WriteLine($"{label} {retired} {(retired == 1 ? "course" : "courses")} retired");
+}
+
 record LoginUser(long Id, string FirstName, byte Status);
  record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
 record CourseSummary(string Code, string Title, decimal CreditHours);
