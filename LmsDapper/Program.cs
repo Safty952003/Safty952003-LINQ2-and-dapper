@@ -417,6 +417,110 @@ foreach (var inv in topInvoices)
     Console.WriteLine($"{inv.InvoiceNumber} | {inv.Student.StudentNumber} | {inv.Student.User.FirstName} {inv.Student.User.LastName} | {inv.Student.User.Email} | {remaining:N2}");
 }
 
+// D08
+const string d08CreatedByUserSql = """
+    SELECT TOP (1) Id
+    FROM [identity].Users
+    ORDER BY Id ASC;
+    """;
+
+const string d08OldestSql = """
+    SELECT TOP (1) Id, InvoiceNumber, TotalAmount, PaidAmount, Status
+    FROM finance.Invoices
+    WHERE TotalAmount > PaidAmount
+      AND Status <> @PaidStatus
+    ORDER BY Id ASC;
+    """;
+
+const string d08InsertPaymentSql = """
+    INSERT INTO finance.Payments (InvoiceId, PaymentMethodId, Amount, PaidAtUtc, CreatedByUserId)
+    OUTPUT INSERTED.Id
+    VALUES (@InvoiceId, @PaymentMethodId, @Amount, SYSUTCDATETIME(), @CreatedByUserId);
+    """;
+
+const string d08UpdateInvoiceSql = """
+    UPDATE finance.Invoices
+    SET PaidAmount = PaidAmount + @Amount
+    WHERE Id = @Id
+      AND (TotalAmount - PaidAmount) >= @Amount;
+    """;
+
+const string d08MarkPaidSql = """
+    UPDATE finance.Invoices
+    SET Status = @PaidStatus
+    WHERE Id = @Id
+      AND TotalAmount = PaidAmount;
+    """;
+
+const string d08CountPaymentsSql = """
+    SELECT COUNT(*)
+    FROM finance.Payments
+    WHERE InvoiceId = @InvoiceId;
+    """;
+
+await connection.OpenAsync();
+
+long createdByUserId = await connection.ExecuteScalarAsync<long>(d08CreatedByUserSql);
+
+var d08FindParams = new DynamicParameters();
+d08FindParams.Add("PaidStatus", (byte)2);
+var targetInvoice = await connection.QuerySingleAsync<TargetInvoice>(d08OldestSql, d08FindParams);
+
+decimal initialRemaining = targetInvoice.TotalAmount - targetInvoice.PaidAmount;
+decimal[] tries = [500m, initialRemaining + 1000m, 0m, initialRemaining - 500m];
+string[] tryLabels = ["pay 500", "pay too much", "pay 0", "pay the rest"];
+
+for (int i = 0; i < tries.Length; i++)
+{
+    decimal amount = tries[i];
+    string label = tryLabels[i];
+
+    if (amount <= 0)
+    {
+        Console.WriteLine($"{label}: rejected: amount must be more than 0");
+        continue;
+    }
+
+    using var tx = connection.BeginTransaction();
+
+    var payParams = new DynamicParameters();
+    payParams.Add("InvoiceId", targetInvoice.Id);
+    payParams.Add("PaymentMethodId", (byte)1);
+    payParams.Add("Amount", amount);
+    payParams.Add("CreatedByUserId", createdByUserId);
+    long paymentId = await connection.ExecuteScalarAsync<long>(d08InsertPaymentSql, payParams, transaction: tx);
+
+    var updParams = new DynamicParameters();
+    updParams.Add("Id", targetInvoice.Id);
+    updParams.Add("Amount", amount);
+    int updatedRows = await connection.ExecuteAsync(d08UpdateInvoiceSql, updParams, transaction: tx);
+
+    if (updatedRows == 0)
+    {
+        tx.Rollback();
+        var countParams = new DynamicParameters();
+        countParams.Add("InvoiceId", targetInvoice.Id);
+        int paymentsCount = await connection.ExecuteScalarAsync<int>(d08CountPaymentsSql, countParams, transaction: tx);
+        Console.WriteLine($"{label}: rolled back: payment is more than the remaining amount (payments still {paymentsCount})");
+        continue;
+    }
+
+    var markParams = new DynamicParameters();
+    markParams.Add("Id", targetInvoice.Id);
+    markParams.Add("PaidStatus", (byte)2);
+    int markedPaid = await connection.ExecuteAsync(d08MarkPaidSql, markParams, transaction: tx);
+
+    tx.Commit();
+
+    decimal remaining = targetInvoice.TotalAmount - targetInvoice.PaidAmount - amount;
+    targetInvoice = targetInvoice with { PaidAmount = targetInvoice.PaidAmount + amount };
+
+    Console.WriteLine(markedPaid > 0 || remaining <= 0
+        ? $"{label}: payment {paymentId} recorded, invoice {targetInvoice.InvoiceNumber} is fully paid"
+        : $"{label}: payment {paymentId} recorded, remaining {remaining:N2} EGP");
+}
+
+
 
 record LoginUser(long Id, string FirstName, byte Status);
  record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
@@ -482,3 +586,5 @@ class UserRow
     public string LastName { get; set; } = "";
     public string Email { get; set; } = "";
 }
+
+record TargetInvoice(long Id, string InvoiceNumber, decimal TotalAmount, decimal PaidAmount, byte Status);
