@@ -172,6 +172,41 @@ for (int run = 1; run <= 2; run++)
     Console.WriteLine($"{label} verify {course.Code} | {course.Title} | {course.CreditHours:0.##} h");
 }
 
+
+// D04
+const string dashboardSql = """
+    WITH CurrentTerm AS (
+        SELECT TOP (1) Id
+        FROM delivery.AcademicTerms
+        WHERE Status = @TermStatus
+        ORDER BY Id DESC
+    )
+    SELECT
+        (SELECT COUNT(*)
+         FROM [identity].Users
+         WHERE Status = @ActiveStatus) AS ActiveStudents,
+        (SELECT COUNT(*)
+         FROM delivery.Sections AS s
+         WHERE s.TermId = (SELECT Id FROM CurrentTerm)
+           AND s.Status = @OpenStatus) AS OpenSections,
+        (SELECT COUNT(*)
+         FROM finance.Invoices
+         WHERE Status <> @PaidStatus) AS UnpaidInvoices;
+    """;
+
+
+var dashboardParams = new DynamicParameters();
+dashboardParams.Add("TermStatus", (byte)1);
+dashboardParams.Add("ActiveStatus", (byte)1);
+dashboardParams.Add("OpenStatus", (byte)1);
+dashboardParams.Add("PaidStatus", (byte)2);
+
+var dashboard = await connection.QuerySingleAsync<Dashboard>(dashboardSql, dashboardParams);
+
+Console.WriteLine("Active Students\tOpen Sections\tUnpaid Invoices");
+Console.WriteLine($"{dashboard.ActiveStudents}\t\t{dashboard.OpenSections}\t\t{dashboard.UnpaidInvoices}");
+
 record LoginUser(long Id, string FirstName, byte Status);
  record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
 record CourseSummary(string Code, string Title, decimal CreditHours);
+record Dashboard(int ActiveStudents, int OpenSections, int UnpaidInvoices);
