@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="LmsDapper/LmsDapper.csproj" Id="b18ce0e4-c3d0-424d-b301-1b6e2f1e34c4" />
+  <Project Path="LmsLinq/LmsLinq.csproj" />
+</Solution>
