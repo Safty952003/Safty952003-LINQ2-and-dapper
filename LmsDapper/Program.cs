@@ -16,199 +16,199 @@ using System.Diagnostics;
 // B01
 await LmsDapper.BulkRegistrarJob.RunAsync(connectionstring);
 
-//        // D01
-//        const int pageSize = 10;
+// D01
+const int pageSize = 10;
 
-//        string sql = """
-//    SELECT c.Code, c.Title, c.CreditHours, d.Name AS DepartmentName
-//    FROM academic.Courses AS c
-//    INNER JOIN academic.Departments AS d ON d.Id = c.DepartmentId
-//    WHERE (@DepartmentCode IS NULL OR d.Code = @DepartmentCode)
-//      AND (@TitlePattern IS NULL OR c.Title LIKE @TitlePattern)
-//      AND (@MinCreditHours IS NULL OR c.CreditHours >= @MinCreditHours)
-//    ORDER BY c.Title
-//    OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;
-//    """;
-
-
-//        // Run 1: page 1 with filters
-//        var p1 = new DynamicParameters();
-//        p1.Add("DepartmentCode", "CS");
-//        p1.Add("TitlePattern", "%data%");
-//        p1.Add("MinCreditHours", 3m);
-//        p1.Add("Offset", 0);
-//        p1.Add("PageSize", pageSize);
-
-//        var page1 =   await connection.QueryAsync<CourseRow>(sql, p1);
-//        foreach (var row in page1)
-//            Console.WriteLine($"1 | {row.Code} | {row.Title} | {row.CreditHours} | {row.DepartmentName}");
-
-//        // Run 2: page 2 with no filters
-//        var p2 = new DynamicParameters();
-//        p2.Add("DepartmentCode", null);
-//        p2.Add("TitlePattern", null);
-//        p2.Add("MinCreditHours", null);
-//        p2.Add("Offset", pageSize);
-//        p2.Add("PageSize", pageSize);
-
-//        var page2 = await connection.QueryAsync<CourseRow>(sql, p2);
-//        foreach (var row in page2)
-//            Console.WriteLine($"2 | {row.Code} | {row.Title} | {row.CreditHours} | {row.DepartmentName}");
-
-//// D02
-//// SingleOrDefault is preferred over FirstOrDefault for an e-mail lookup because
-//// e-mail should be unique: if duplicate accounts somehow exist, SingleOrDefault
-//// fails loudly instead of silently picking the first arbitrary user row.
+string sql = """
+    SELECT c.Code, c.Title, c.CreditHours, d.Name AS DepartmentName
+    FROM academic.Courses AS c
+    INNER JOIN academic.Departments AS d ON d.Id = c.DepartmentId
+    WHERE (@DepartmentCode IS NULL OR d.Code = @DepartmentCode)
+      AND (@TitlePattern IS NULL OR c.Title LIKE @TitlePattern)
+      AND (@MinCreditHours IS NULL OR c.CreditHours >= @MinCreditHours)
+    ORDER BY c.Title
+    OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;
+    """;
 
 
-// string Sql2 = """
-//    SELECT 
-//        Id,
-//        FirstName,
-//        Status
-//    FROM [identity].Users
-//    WHERE Email = @Email;
-//    """;
+// Run 1: page 1 with filters
+var p1 = new DynamicParameters();
+p1.Add("DepartmentCode", "CS");
+p1.Add("TitlePattern", "%data%");
+p1.Add("MinCreditHours", 3m);
+p1.Add("Offset", 0);
+p1.Add("PageSize", pageSize);
+
+var page1 = await connection.QueryAsync<CourseRow>(sql, p1);
+foreach (var row in page1)
+    Console.WriteLine($"1 | {row.Code} | {row.Title} | {row.CreditHours} | {row.DepartmentName}");
+
+// Run 2: page 2 with no filters
+var p2 = new DynamicParameters();
+p2.Add("DepartmentCode", null);
+p2.Add("TitlePattern", null);
+p2.Add("MinCreditHours", null);
+p2.Add("Offset", pageSize);
+p2.Add("PageSize", pageSize);
+
+var page2 = await connection.QueryAsync<CourseRow>(sql, p2);
+foreach (var row in page2)
+    Console.WriteLine($"2 | {row.Code} | {row.Title} | {row.CreditHours} | {row.DepartmentName}");
+
+// D02
+// SingleOrDefault is preferred over FirstOrDefault for an e-mail lookup because
+// e-mail should be unique: if duplicate accounts somehow exist, SingleOrDefault
+// fails loudly instead of silently picking the first arbitrary user row.
 
 
-//string[] testEmails = ["finance.office@northbridge.edu", "ghost@simulation.academy"];
-
-//foreach (string email in testEmails)
-//{
-//    var loginParams = new DynamicParameters();
-//    loginParams.Add("Email", email);
-
-//    LoginUser? user = null;
-//    try
-//    {
-//        user = await connection.QuerySingleOrDefaultAsync<LoginUser>(Sql2, loginParams);
-//    }
-//    catch (InvalidOperationException)
-//    {
-//        Console.WriteLine("wrong e-mail or password");
-//        continue;
-//    }
-
-//    if (user is null)
-//        Console.WriteLine("wrong e-mail or password");
-//    else
-//        Console.WriteLine($"welcome {user.FirstName}");
-//}
+string Sql2 = """
+    SELECT 
+        Id,
+        FirstName,
+        Status
+    FROM [identity].Users
+    WHERE Email = @Email;
+    """;
 
 
-//// D03
-//const string checkSql = """
-//    SELECT TOP (1) Id
-//    FROM academic.Courses
-//    WHERE Code = @Code;
-//    """;
+string[] testEmails = ["finance.office@northbridge.edu", "ghost@simulation.academy"];
 
-//const string deptIdSql = """
-//    SELECT TOP (1) Id
-//    FROM academic.Departments
-//    WHERE Code = @DeptCode;
-//    """;
+foreach (string email in testEmails)
+{
+    var loginParams = new DynamicParameters();
+    loginParams.Add("Email", email);
 
-//const string insertSql = """
-//    INSERT INTO academic.Courses (Code, Title, CreditHours, DepartmentId)
-//    OUTPUT INSERTED.Id
-//    VALUES (@Code, @Title, @CreditHours, @DepartmentId);
-//    """;
+    LoginUser? user = null;
+    try
+    {
+        user = await connection.QuerySingleOrDefaultAsync<LoginUser>(Sql2, loginParams);
+    }
+    catch (InvalidOperationException)
+    {
+        Console.WriteLine("wrong e-mail or password");
+        continue;
+    }
 
-//const string updateSql = """
-//    UPDATE academic.Courses
-//    SET Title = @Title,
-//        CreditHours = @CreditHours
-//    WHERE Id = @Id
-//      AND (Title <> @Title OR CreditHours <> @CreditHours);
-//    """;
-
-//const string verifySql = """
-//    SELECT Code, Title, CreditHours
-//    FROM academic.Courses
-//    WHERE Id = @Id;
-//    """;
-
-//for (int run = 1; run <= 2; run++)
-//{
-//    string label = run == 1 ? "first" : "second";
+    if (user is null)
+        Console.WriteLine("wrong e-mail or password");
+    else
+        Console.WriteLine($"welcome {user.FirstName}");
+}
 
 
-//    var checkParams = new DynamicParameters();
-//    checkParams.Add("Code", "CS999");
+// D03
+const string checkSql = """
+    SELECT TOP (1) Id
+    FROM academic.Courses
+    WHERE Code = @Code;
+    """;
 
-//    int? courseId = await connection.QueryFirstOrDefaultAsync<int?>(checkSql, checkParams);
+const string deptIdSql = """
+    SELECT TOP (1) Id
+    FROM academic.Departments
+    WHERE Code = @DeptCode;
+    """;
 
-//    if (courseId is null)
-//    {
-//        var deptParams = new DynamicParameters();
-//        deptParams.Add("DeptCode", "CS");
-//        int departmentId = await connection.QuerySingleAsync<int>(deptIdSql, deptParams);
+const string insertSql = """
+    INSERT INTO academic.Courses (Code, Title, CreditHours, DepartmentId)
+    OUTPUT INSERTED.Id
+    VALUES (@Code, @Title, @CreditHours, @DepartmentId);
+    """;
 
-//        var insertParams = new DynamicParameters();
-//        insertParams.Add("Code", "CS999");
-//        insertParams.Add("Title", "Cloud Security");
-//        insertParams.Add("CreditHours", 3m);
-//        insertParams.Add("DepartmentId", departmentId);
+const string updateSql = """
+    UPDATE academic.Courses
+    SET Title = @Title,
+        CreditHours = @CreditHours
+    WHERE Id = @Id
+      AND (Title <> @Title OR CreditHours <> @CreditHours);
+    """;
 
-//        courseId = await connection.ExecuteScalarAsync<int>(insertSql, insertParams);
-//        Console.WriteLine($"{label} create created CS999, Id {courseId}");
-//    }
-//    else
-//    {
-//        Console.WriteLine($"{label} create CS999 already exists (Id {courseId})");
-//    }
+const string verifySql = """
+    SELECT Code, Title, CreditHours
+    FROM academic.Courses
+    WHERE Id = @Id;
+    """;
 
-//    var updateParams = new DynamicParameters();
-//    updateParams.Add("Id", courseId.Value);
-//    updateParams.Add("Title", "Cloud Security Engineering");
-//    updateParams.Add("CreditHours", 4m);
-
-//    int updated = await connection.ExecuteAsync(updateSql, updateParams);
-//    Console.WriteLine(updated == 0
-//        ? $"{label} update 0 rows updated: already up to date"
-//        : $"{label} update {updated} row updated");
-
-//    var verifyParams = new DynamicParameters();
-//    verifyParams.Add("Id", courseId.Value);
-
-//    var course = await connection.QuerySingleAsync<CourseSummary>(verifySql, verifyParams);
-//    Console.WriteLine($"{label} verify {course.Code} | {course.Title} | {course.CreditHours:0.##} h");
-//}
+for (int run = 1; run <= 2; run++)
+{
+    string label = run == 1 ? "first" : "second";
 
 
-//// D04
-//const string dashboardSql = """
-//    WITH CurrentTerm AS (
-//        SELECT TOP (1) Id
-//        FROM delivery.AcademicTerms
-//        WHERE Status = @TermStatus
-//        ORDER BY Id DESC
-//    )
-//    SELECT
-//        (SELECT COUNT(*)
-//         FROM [identity].Users
-//         WHERE Status = @ActiveStatus) AS ActiveStudents,
-//        (SELECT COUNT(*)
-//         FROM delivery.Sections AS s
-//         WHERE s.TermId = (SELECT Id FROM CurrentTerm)
-//           AND s.Status = @OpenStatus) AS OpenSections,
-//        (SELECT COUNT(*)
-//         FROM finance.Invoices
-//         WHERE Status <> @PaidStatus) AS UnpaidInvoices;
-//    """;
+    var checkParams = new DynamicParameters();
+    checkParams.Add("Code", "CS999");
+
+    int? courseId = await connection.QueryFirstOrDefaultAsync<int?>(checkSql, checkParams);
+
+    if (courseId is null)
+    {
+        var deptParams = new DynamicParameters();
+        deptParams.Add("DeptCode", "CS");
+        int departmentId = await connection.QuerySingleAsync<int>(deptIdSql, deptParams);
+
+        var insertParams = new DynamicParameters();
+        insertParams.Add("Code", "CS999");
+        insertParams.Add("Title", "Cloud Security");
+        insertParams.Add("CreditHours", 3m);
+        insertParams.Add("DepartmentId", departmentId);
+
+        courseId = await connection.ExecuteScalarAsync<int>(insertSql, insertParams);
+        Console.WriteLine($"{label} create created CS999, Id {courseId}");
+    }
+    else
+    {
+        Console.WriteLine($"{label} create CS999 already exists (Id {courseId})");
+    }
+
+    var updateParams = new DynamicParameters();
+    updateParams.Add("Id", courseId.Value);
+    updateParams.Add("Title", "Cloud Security Engineering");
+    updateParams.Add("CreditHours", 4m);
+
+    int updated = await connection.ExecuteAsync(updateSql, updateParams);
+    Console.WriteLine(updated == 0
+        ? $"{label} update 0 rows updated: already up to date"
+        : $"{label} update {updated} row updated");
+
+    var verifyParams = new DynamicParameters();
+    verifyParams.Add("Id", courseId.Value);
+
+    var course = await connection.QuerySingleAsync<CourseSummary>(verifySql, verifyParams);
+    Console.WriteLine($"{label} verify {course.Code} | {course.Title} | {course.CreditHours:0.##} h");
+}
 
 
-//var dashboardParams = new DynamicParameters();
-//dashboardParams.Add("TermStatus", (byte)1);
-//dashboardParams.Add("ActiveStatus", (byte)1);
-//dashboardParams.Add("OpenStatus", (byte)1);
-//dashboardParams.Add("PaidStatus", (byte)2);
+// D04
+const string dashboardSql = """
+    WITH CurrentTerm AS (
+        SELECT TOP (1) Id
+        FROM delivery.AcademicTerms
+        WHERE Status = @TermStatus
+        ORDER BY Id DESC
+    )
+    SELECT
+        (SELECT COUNT(*)
+         FROM [identity].Users
+         WHERE Status = @ActiveStatus) AS ActiveStudents,
+        (SELECT COUNT(*)
+         FROM delivery.Sections AS s
+         WHERE s.TermId = (SELECT Id FROM CurrentTerm)
+           AND s.Status = @OpenStatus) AS OpenSections,
+        (SELECT COUNT(*)
+         FROM finance.Invoices
+         WHERE Status <> @PaidStatus) AS UnpaidInvoices;
+    """;
 
-//var dashboard = await connection.QuerySingleAsync<Dashboard>(dashboardSql, dashboardParams);
 
-//Console.WriteLine("Active Students\tOpen Sections\tUnpaid Invoices");
-//Console.WriteLine($"{dashboard.ActiveStudents}\t\t{dashboard.OpenSections}\t\t{dashboard.UnpaidInvoices}");
+var dashboardParams = new DynamicParameters();
+dashboardParams.Add("TermStatus", (byte)1);
+dashboardParams.Add("ActiveStatus", (byte)1);
+dashboardParams.Add("OpenStatus", (byte)1);
+dashboardParams.Add("PaidStatus", (byte)2);
+
+var dashboard = await connection.QuerySingleAsync<Dashboard>(dashboardSql, dashboardParams);
+
+Console.WriteLine("Active Students\tOpen Sections\tUnpaid Invoices");
+Console.WriteLine($"{dashboard.ActiveStudents}\t\t{dashboard.OpenSections}\t\t{dashboard.UnpaidInvoices}");
 
 
 
