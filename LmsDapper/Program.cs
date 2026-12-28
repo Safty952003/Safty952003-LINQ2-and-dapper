@@ -13,6 +13,9 @@ using System.Diagnostics;
         var connectionstring = configuration.GetConnectionString("DefaultConnection");
         using var connection = new SqlConnection(connectionstring);
 
+// B01
+await LmsDapper.BulkRegistrarJob.RunAsync(connectionstring);
+
 //        // D01
 //        const int pageSize = 10;
 
@@ -583,6 +586,8 @@ for (int run = 1; run <= 2; run++)
     int retired = await connection.ExecuteAsync(d10Sql, d10Params);
     Console.WriteLine($"{label} {retired} {(retired == 1 ? "course" : "courses")} retired");
 }
+
+
 
 record LoginUser(long Id, string FirstName, byte Status);
  record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
